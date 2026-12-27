@@ -1,0 +1,132 @@
+{
+  "schema": "pc2044-source-audit/1",
+  "policy": "Zero hardcoded verified/confirmed booleans. Every entry is strictly partitioned into checked_by_calculation (reproduced numerically in verify.py) or manual_reading_only (read directly from opened PDF/abstract/metadata without numerical equation reproduction).",
+  "checked_by_calculation": [
+    {
+      "id": "CALC-01",
+      "source": "G. R. Stewart, Adv. Phys. 66, 75-196 (2017) [arXiv:1705.05593v2, Sec. 4.3.1, Fig. 13, PDF p. 38]",
+      "citation_type": "card_source_opened_pdf",
+      "printed_statement": "Fig. 13 caption states CeMIn5 has 'the same linear behavior vs the ratio of the c-axis to the a-axis, along with the same slope, as do the plutonium based PuMGa5 superconductors' (reprinted from Bauer et al., PRL 93, 147005 (2004)).",
+      "check_method": "Sub-pixel axis calibration of dual-axis Fig. 13 (top c/a 1.594-1.604, right Tc 8-20 K for Pu; bottom c/a 1.610-1.640, left Tc 0-2.5 K for Ce) and OLS/York slope comparison.",
+      "finding_summary": "Absolute slope dTc/d(c/a) differs by ~13.7x (Pu ~1021 K vs Ce ~74.5 K); only the relative/logarithmic slope d(ln Tc)/d(c/a) agrees within ~1.21x (Pu ~78.4 vs Ce ~65.1). Stewart caption drops 'relative' (cf. Dix et al. arXiv:0908.4366v1)."
+    },
+    {
+      "id": "CALC-02",
+      "source": "P. G. Pagliuso et al., arXiv:cond-mat/0107266v2 (Physica B 312-313, 129 (2002)), p. 4",
+      "citation_type": "opened_pdf",
+      "printed_statement": "Linear fit yields dTc/d(c/a) ~ 70 K; 'Optimistically (and naively), a member of the CeMIn5 family with a c/a ~ 6 would be a room temperature superconductor.'",
+      "check_method": "Evaluate linear extrapolation at c/a = 6, compare to NpPd5Al2 (c/a=3.546, Tc=4.9 K) and CePt2In7 (c/a=4.692, Tc=2.1 K at 3.5 GPa), and compare to M&L Eliashberg 2D saturation ceiling.",
+      "finding_summary": "Extrapolated Tc(c/a=6) exceeds 290 K, whereas real higher-c/a layered actinide/Ce compounds remain <=5 K and single-band M&L Eliashberg saturates at finite 2D Tc/Tsf."
+    },
+    {
+      "id": "CALC-03",
+      "source": "P. Monthoux and G. G. Lonzarich, Phys. Rev. B 66, 224504 (2002) [arXiv:cond-mat/0207556v1], Eqs. (2.1)-(2.7), (3.1)-(3.12), (7.3)-(7.6), Fig. 1a (p. 19)",
+      "citation_type": "opened_pdf_and_rendered_equations",
+      "printed_statement": "Eq. (7.3) spectral integral with cutoff omega_0 = eta(qhat)*kappa_0^2; Eq. (2.7) AFM damping eta(qhat)=Tsf*qhat_minus; Fig. 1a (kappa^2=0.25, g^2*chi0/t=5, Tsf=(2/3)t, kappa_0^2=12) shows Tc/Tsf from ~0.25 (2D) to ~0.07 (3D).",
+      "check_method": "Exact SymPy + 80-dps mpmath.iv closed-form integral proof for Eq. (7.3), independent 8x8x8 Python reference vs C++17 solver, 16^3..24^3 / M=32..128 convergence, and Hertz-Millis constant-damping robustness sweep.",
+      "finding_summary": "Closed-form integral matches numerical quadrature to <1e-78 (80-dps); C++17 matches independent Python reference to machine precision; Eq. (2.7) qhat_minus vanishes at q=0 (unlike Hertz-Millis constant damping near Q)."
+    },
+    {
+      "id": "CALC-04",
+      "source": "O. M. Dix et al., Phys. Rev. Lett. 102, 197001 (2009) [arXiv:0908.4366v1], pp. 2-4, Table I",
+      "citation_type": "opened_pdf",
+      "printed_statement": "Uniaxial slopes dTc/dpa = 56 mK/kbar, dTc/dpc = -66 mK/kbar; hydrostatic relation dTc/dpV = 2 dTc/dpa + dTc/dpc yields 46 mK/kbar vs direct 25 mK/kbar; Table I scales Tc and c/a to dVpf = 0.2% yielding pure geometric slope 44 K.",
+      "check_method": "Reproduce 2*(56)+(-66) and linear rescaling Tc_s = Tc0 + (Tc-Tc0)*(0.2/dVpf_pct), ca_s = ca0 + (ca-ca0)*(0.2/dVpf_pct), and OLS fit on the 6 scaled points.",
+      "finding_summary": "Exact check of 46 mK/kbar (factor 1.84x above direct 25 mK/kbar), exact reproduction of Table I scaled columns and 44 K slope."
+    },
+    {
+      "id": "CALC-05",
+      "source": "T. Willers et al., Proc. Natl. Acad. Sci. U.S.A. 112, 2384 (2015) [arXiv:1309.3409v2, Table I, p. 5] and Phys. Rev. B 81, 195114 (2010) [arXiv:1003.0300v1, Sec. II.A]",
+      "citation_type": "opened_pdf",
+      "printed_statement": "Gamma_7 ground-state mixing parameter alpha^2 crosses cubic value 1/6; Table I lists alpha^2 and mu_CEF^par; text states linear midpoint superposition at x=0.5 would give alpha^2=0.321 vs measured 0.284.",
+      "check_method": "Exact SymPy computation of <3Jz^2-J(J+1)> = 2(6*alpha^2-1) and Kramers doublet effective moment mu_eff = sqrt(mu_z^2 + 2*mu_x^2), arithmetic check of 0.5*(0.407+0.242), and sign-reversal check of d(alpha^2)/d(c/a).",
+      "finding_summary": "Linear average of endpoint alpha^2 is 0.3245 (printed 0.321 reflects LD-level linear averaging); exact Kramers moment exceeds printed mu_CEF^par by ~2-4%; alpha^2 vs c/a reverses slope sign between CeRhIn5->CeIrIn5 and CeIrIn5->CeCoIn5."
+    },
+    {
+      "id": "CALC-06",
+      "source": "R. S. Kumar et al., Phys. Rev. B 69, 014515 (2004) [arXiv:cond-mat/0209005v4, Table I] and PRB 70, 214526 (2004) [arXiv:cond-mat/0405043v1, Tables I-II]",
+      "citation_type": "opened_pdf_and_rendered_table",
+      "printed_statement": "CeRhIn5 c/a under pressure is non-monotonic (local min ~4-5 GPa); Table II gives Vpf(0) and Vpf(Pmax) for Ce115 and PuCoGa5 (5.229 eV).",
+      "check_method": "Compute c/a with propagated uncertainty from Rietveld (a, c, sigma_a, sigma_c), check Vpf(Pmax) spread across Ce115, and compute (Vpf_Pu/Vpf_Ce)^2 scale ratio.",
+      "finding_summary": "c/a non-monotonicity confirmed by Rietveld error bars; Vpf(Pmax) agrees across CeRh/Ir/CoIn5 to ~0.3% (2.130-2.136 eV); (Vpf_PuCoGa5 / Vpf_CeCoIn5)^2 = 6.41 vs Tc ratio 8.04."
+    },
+    {
+      "id": "CALC-07",
+      "source": "J.-X. Zhu et al., EPL 97, 57001 (2012) [arXiv:1106.4314v1, pp. 1-2] and G. Koutroulakis et al., NJP 16, 053019 (2014) [arXiv:1312.5404v2, pp. 2-3]",
+      "citation_type": "opened_pdf",
+      "printed_statement": "Zhu 2011 prints PuCoIn5 V_exp=1050.5 a.u.^3, PuCoGa5 V_exp=820.2 a.u.^3 ('28% larger'), Tc=2.5 K (PuCoIn5) and 8.7 K (PuRhGa5); Koutroulakis 2014 prints 'about 30%' and Tc~2.3 K.",
+      "check_method": "Compute 1050.5/820.2 - 1, cross-check against a^2*c converted using Bohr radius 0.529177210903 A, and evaluate PuCoGa5-PuRhGa5 linear prediction at PuCoIn5 c/a.",
+      "finding_summary": "Exact volume expansion is 28.08% (matches Zhu '28%', rounds to Koutroulakis 'about 30%'); a^2*c from journal lattice parameters reproduces Zhu's V_exp to <0.02% for both PuCoGa5 and PuCoIn5; PuCoIn5 lies >40 K below the PuCoGa5-PuRhGa5 c/a line."
+    },
+    {
+      "id": "CALC-08",
+      "source": "J.-J. Song et al., Chin. Phys. Lett. 38, 107402 (2021) [arXiv:2108.09090v1, Table I, p. 2]",
+      "citation_type": "card_source_opened_pdf",
+      "printed_statement": "Table I lists a, c, printed c/a, d_{Ce-M}, gamma, and Tc across Ce_m M_n In_{3m+2n} (CeIn3, Ce2IrIn8, Ce2RhIn8, CeCoIn5, CeIrIn5, CeRhIn5, CePt2In7).",
+      "check_method": "Recompute c/a from printed a and c and check agreement with printed c/a column; verify non-monotonicity of Tc vs c/a across Ce_m M_n In_{3m+2n}.",
+      "finding_summary": "Recomputed c/a matches printed column to <=0.001 rounding across all 7 rows; CePt2In7 (c/a=4.692, Tc=2.1 K at 3.5 GPa) and Ce2RhIn8 (c/a=2.624, Tc=2.0 K at 2.3 GPa) refute unbounded linear extrapolation."
+    }
+  ],
+  "manual_reading_only": [
+    {
+      "id": "MAN-01",
+      "source": "P. G. Pagliuso et al., Phys. Rev. B 64, 100503(R) (2001) [arXiv:cond-mat/0101316v1]",
+      "scope_read": "Full text (lines 1-330): ambient-pressure CeRh1-xIrxIn5 phase diagram, AFM+SC coexistence (0.3<x<0.6), prediction 0.8 K = 0.4 + 0.006*(1.9/0.027), note on non-hydrostatic chemical pressure."
+    },
+    {
+      "id": "MAN-02",
+      "source": "J. D. Thompson et al., Physica B 329-333, 446 (2003) [arXiv:cond-mat/0209115]",
+      "scope_read": "Abstract and Table 1/2/3/4 references to Ce_n M_m In_{3n+2m} superconductivity and normal-state properties."
+    },
+    {
+      "id": "MAN-03",
+      "source": "T. Maehira et al., J. Phys. Soc. Jpn. 72, 854 (2003) [arXiv:cond-mat/0211360]",
+      "scope_read": "Table I lattice constants (CeIrIn5: a=4.666, c=7.516 A; CeCoIn5: a=4.612, c=7.549 A) and Sec. 3 tight-binding f-p model discussion (quasi-2D Fermi surfaces)."
+    },
+    {
+      "id": "MAN-04",
+      "source": "C. Petrovic et al., Europhys. Lett. 53, 354 (2001) [arXiv:cond-mat/0012261]",
+      "scope_read": "Lattice constants of CeIrIn5 (a=4.668(1), c=7.515(2) A) and bulk Tc=0.4 K."
+    },
+    {
+      "id": "MAN-05",
+      "source": "C. Petrovic et al., J. Phys.: Condens. Matter 13, L337 (2001) [arXiv:cond-mat/0103168]",
+      "scope_read": "CeCoIn5 discovery (a=4.62, c=7.56 A, Tc=2.3 K) and qualitative comparison to Monthoux-Lonzarich quasi-2D vs cubic CeIn3."
+    },
+    {
+      "id": "MAN-06",
+      "source": "L. D. Pham et al., Phys. Rev. Lett. 97, 056404 (2006) [arXiv:cond-mat/0611655]",
+      "scope_read": "Qualitative comparison of Cd (hole) vs Sn (electron) In(1)-site doping vs hydrostatic pressure in Ce115."
+    },
+    {
+      "id": "MAN-07",
+      "source": "G. R. Stewart, Adv. Phys. 66, 75-196 (2017) [arXiv:1705.05593v2, Sec. 4.3.1]",
+      "scope_read": "Full PuCoGa5 subsection (pp. 38-39): gamma discrepancy (70 vs 95 mJ/mol K^2), Curie-Weiss susceptibility puzzle (0.9 to 3.15 memu/mol), T^1.35 resistivity, 1/T1 NMR behavior, and Sarrao-Thompson 'important open question' quote."
+    },
+    {
+      "id": "MAN-08",
+      "source": "J.-J. Song et al., Chin. Phys. Lett. 38, 107402 (2021) [arXiv:2108.09090v1]",
+      "scope_read": "Introduction and Conclusion: ARPES f_{5/2}^1/f^0 ratio does not vary monotonically with c/a or d_{Ce-M} across Ce_m M_n In_{3m+2n}; dual localized/itinerant 4f character."
+    },
+    {
+      "id": "MAN-09",
+      "source": "J. L. Sarrao et al., Nature 420, 297 (2002); F. Wastin et al., J. Phys.: Condens. Matter 15, S2279 (2003); E. D. Bauer et al., PRL 93, 147005 (2004)",
+      "scope_read": "Bibliographic metadata and search-verified lattice constants for PuCoGa5 (a=4.232, c=6.786 A) and PuRhGa5 (a=4.301, c=6.857 A); Bauer 2004 Fig. 13 read via Stewart 2017 reprint (paywalled original PDF not opened)."
+    },
+    {
+      "id": "MAN-10",
+      "source": "E. D. Bauer et al., J. Phys.: Condens. Matter 24, 052206 (2012)",
+      "scope_read": "Bibliographic metadata for PuCoIn5 lattice constants (a=4.574(2), c=7.439(8) A); cross-checked numerically against Zhu 2011 V_exp=1050.5 a.u.^3 in CALC-07 (original JPCM PDF not opened)."
+    },
+    {
+      "id": "MAN-11",
+      "source": "D. Aoki et al., J. Phys. Soc. Jpn. 76, 063701 (2007)",
+      "scope_read": "Bibliographic metadata for NpPd5Al2 (I4/mmm, a=4.148, c=14.71 A, Tc=4.9 K; original JPSJ PDF not opened)."
+    },
+    {
+      "id": "MAN-12",
+      "source": "N. J. Curro et al., Nature 434, 622 (2005)",
+      "scope_read": "Bibliographic metadata: NMR 1/T1 spin-fluctuation scaling across PuCoGa5, CeCoIn5, and YBa2Cu3O7 (original Nature PDF not opened)."
+    }
+  ]
+}

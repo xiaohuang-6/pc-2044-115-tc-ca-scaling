@@ -1,0 +1,123 @@
+{
+  "schema": "pc2044-datasets/1",
+  "notes": "Strict separation between digitized_from_figure (Fig. 13 of arXiv:1705.05593v2, reprinted from Bauer et al., PRL 93, 147005 (2004)) and printed_table_or_text (extracted verbatim from opened PDFs/tables or cross-checked journal metadata). Zero invented digits.",
+  "dataset_A_fig13_digitized": {
+    "source": "Bauer et al., Phys. Rev. Lett. 93, 147005 (2004), as reprinted in G. R. Stewart, Adv. Phys. 66, 75-196 (2017) [arXiv:1705.05593v2, PDF p. 38, Fig. 13]",
+    "provenance": "digitized_from_figure",
+    "calibration": {
+      "ce_x_ticks_major_max_resid": 3.034e-05,
+      "ce_y_ticks_major_max_resid_K": 0.001233,
+      "pu_x_ticks_major_max_resid": 1.490e-05,
+      "pu_y_ticks_major_max_resid_K": 0.02029,
+      "sigma_ca_est": 0.0005,
+      "sigma_Tc_ce_est_K": 0.03,
+      "sigma_Tc_pu_est_K": 0.15
+    },
+    "ce_115": [
+      {"name": "CeIrIn5", "ca": 1.61008, "Tc_K": 0.391, "sigma_ca": 0.0005, "sigma_Tc_K": 0.03, "notes": "Ambient-pressure end-member; printed Tc=0.40 K, c/a=1.610 (Pagliuso 2001)."},
+      {"name": "CeRh0.25Ir0.75In5", "ca": 1.61302, "Tc_K": 0.636, "sigma_ca": 0.0005, "sigma_Tc_K": 0.03, "notes": "Pure SC alloy."},
+      {"name": "CeCo0.5Ir0.5In5", "ca": 1.61459, "Tc_K": 0.629, "sigma_ca": 0.0005, "sigma_Tc_K": 0.04, "notes": "Pagliuso (cond-mat/0107266v2) reports two heat-capacity transitions for 0.30<x<0.60."},
+      {"name": "CeRh0.5Ir0.5In5", "ca": 1.61705, "Tc_K": 0.967, "sigma_ca": 0.0005, "sigma_Tc_K": 0.03, "notes": "AFM+SC coexistence (TN~3.8 K). Note Pagliuso cond-mat/0101316v1 cites 0.8 K."},
+      {"name": "CeCo0.5Rh0.5In5", "ca": 1.62553, "Tc_K": 1.599, "sigma_ca": 0.0005, "sigma_Tc_K": 0.03, "notes": "AFM+SC coexistence."},
+      {"name": "CeCoIn5", "ca": 1.63607, "Tc_K": 2.297, "sigma_ca": 0.0005, "sigma_Tc_K": 0.03, "notes": "Ambient-pressure end-member; printed Tc=2.30 K, c/a=1.637 (Pagliuso 2001)."}
+    ],
+    "pu_115": [
+      {"name": "PuRhGa5", "ca": 1.59404, "Tc_K": 8.588, "sigma_ca": 0.0005, "sigma_Tc_K": 0.15, "notes": "Printed Tc=8.5 K (Stewart 2017) or 8.7 K (Zhu 2011)."},
+      {"name": "PuRh0.9Co0.1Ga5", "ca": 1.59545, "Tc_K": 9.988, "sigma_ca": 0.0005, "sigma_Tc_K": 0.15, "notes": "Solid solution."},
+      {"name": "PuCo0.5Rh0.5Ga5", "ca": 1.60002, "Tc_K": 15.499, "sigma_ca": 0.0005, "sigma_Tc_K": 0.15, "notes": "Solid solution."},
+      {"name": "PuCoGa5", "ca": 1.60403, "Tc_K": 18.535, "sigma_ca": 0.0005, "sigma_Tc_K": 0.15, "notes": "Printed Tc=18.5 K (Stewart 2017, Zhu 2011)."}
+    ]
+  },
+  "dataset_B_printed_primary": {
+    "provenance": "printed_table_or_text",
+    "ce_m_in_series_song2021_table1": {
+      "source": "J.-J. Song et al., Chin. Phys. Lett. 38, 107402 (2021) [arXiv:2108.09090v1, Table I, p. 2]",
+      "rows": [
+        {"name": "CeIn3", "structure": "cubic", "a_A": 4.6876, "c_A": 4.6876, "ca_printed": 1.0, "d_CeM_A": null, "gamma_mJ_molK2": 120, "Tc_K": 0.2, "P_GPa": 2.6},
+        {"name": "Ce2IrIn8", "structure": "tetragonal", "a_A": 4.6897, "c_A": 12.195, "ca_printed": 2.600, "d_CeM_A": 3.73, "gamma_mJ_molK2": 700, "Tc_K": null, "P_GPa": 0.0},
+        {"name": "Ce2RhIn8", "structure": "tetragonal", "a_A": 4.667, "c_A": 12.247, "ca_printed": 2.624, "d_CeM_A": 3.74, "gamma_mJ_molK2": 400, "Tc_K": 2.0, "P_GPa": 2.3},
+        {"name": "CeCoIn5", "structure": "tetragonal", "a_A": 4.601, "c_A": 7.540, "ca_printed": 1.639, "d_CeM_A": 3.77, "gamma_mJ_molK2": 290, "Tc_K": 2.3, "P_GPa": 0.0},
+        {"name": "CeIrIn5", "structure": "tetragonal", "a_A": 4.668, "c_A": 7.515, "ca_printed": 1.610, "d_CeM_A": 3.76, "gamma_mJ_molK2": 720, "Tc_K": 0.4, "P_GPa": 0.0},
+        {"name": "CeRhIn5", "structure": "tetragonal", "a_A": 4.652, "c_A": 7.542, "ca_printed": 1.621, "d_CeM_A": 3.77, "gamma_mJ_molK2": 400, "Tc_K": 0.1, "P_GPa": 0.0},
+        {"name": "CePt2In7", "structure": "tetragonal", "a_A": 4.6093, "c_A": 21.627, "ca_printed": 4.692, "d_CeM_A": 4.98, "gamma_mJ_molK2": 328, "Tc_K": 2.1, "P_GPa": 3.5}
+      ]
+    },
+    "cerhin5_pressure_kumar2004_table1": {
+      "source": "R. S. Kumar et al., Phys. Rev. B 69, 014515 (2004) [arXiv:cond-mat/0209005v4, Table I, p. 3]",
+      "rows": [
+        {"P_GPa": 0.0, "a_A": 4.652, "c_A": 7.542, "z_In2": null, "note": "ambient ref from Song 2021 / Kumar PRB 70 Table I c/a=1.621"},
+        {"P_GPa": 1.47, "a_A": 4.6263, "sigma_a": 0.0003, "c_A": 7.505, "sigma_c": 0.001, "z_In2": 0.3036, "sigma_z": 0.0003},
+        {"P_GPa": 3.97, "a_A": 4.5718, "sigma_a": 0.0003, "c_A": 7.409, "sigma_c": 0.001, "z_In2": 0.3049, "sigma_z": 0.0004},
+        {"P_GPa": 5.18, "a_A": 4.5712, "sigma_a": 0.0003, "c_A": 7.396, "sigma_c": 0.001, "z_In2": 0.3089, "sigma_z": 0.0003},
+        {"P_GPa": 7.54, "a_A": 4.5298, "sigma_a": 0.0003, "c_A": 7.337, "sigma_c": 0.001, "z_In2": 0.3058, "sigma_z": 0.0003}
+      ]
+    },
+    "kumar2004_prb70_table1_and_2": {
+      "source": "R. S. Kumar, A. L. Cornelius, J. L. Sarrao, Phys. Rev. B 70, 214526 (2004) [arXiv:cond-mat/0405043v1, Tables I-II]",
+      "table1": [
+        {"name": "CeRhIn5", "n": 1, "V0_A3": 163.03, "ca": 1.621, "B0_GPa": 78.4, "sigma_B0": 2.0, "Bp": 5.60, "sigma_Bp": 0.62, "kappa_a_1e3_GPa": 3.96, "kappa_c_1e3_GPa": 4.22},
+        {"name": "CeIrIn5", "n": 1, "V0_A3": 163.67, "ca": 1.612, "B0_GPa": 87.6, "sigma_B0": 2.0, "Bp": 5.04, "sigma_Bp": 0.58, "kappa_a_1e3_GPa": 3.44, "kappa_c_1e3_GPa": 3.48},
+        {"name": "CeCoIn5", "n": 1, "V0_A3": 160.96, "ca": 1.638, "B0_GPa": 78.2, "sigma_B0": 1.8, "Bp": 3.94, "sigma_Bp": 0.41, "kappa_a_1e3_GPa": 4.35, "kappa_c_1e3_GPa": 3.43},
+        {"name": "Ce2RhIn8", "n": 2, "V0_A3": 266.48, "ca": 2.624, "B0_GPa": 71.4, "sigma_B0": 1.1, "Bp": 3.85, "sigma_Bp": 0.31, "kappa_a_1e3_GPa": 4.20, "kappa_c_1e3_GPa": 4.85},
+        {"name": "Ce2IrIn8", "n": 2, "V0_A3": 266.26, "ca": 2.610, "B0_GPa": 69.4, "sigma_B0": 1.7, "Bp": 5.73, "sigma_Bp": 0.52, "kappa_a_1e3_GPa": 4.02, "kappa_c_1e3_GPa": 4.93},
+        {"name": "CeIn3", "n": null, "V0_A3": 103.10, "ca": 1.000, "B0_GPa": 67.0, "sigma_B0": 3.0, "Bp": 2.5, "sigma_Bp": 0.5, "kappa_a_1e3_GPa": 4.98, "kappa_c_1e3_GPa": 4.98}
+      ],
+      "table2_hybridization_eV": [
+        {"name": "CeRhIn5", "Vdf_0": 0.572, "Vpf_0": 2.030, "Pmax_GPa": 2.4, "Vdf_Pmax": 0.607, "Vpf_Pmax": 2.136},
+        {"name": "CeIrIn5", "Vdf_0": 0.627, "Vpf_0": 2.031, "Pmax_GPa": 2.9, "Vdf_Pmax": 0.665, "Vpf_Pmax": 2.135},
+        {"name": "CeCoIn5", "Vdf_0": 0.307, "Vpf_0": 2.066, "Pmax_GPa": 1.4, "Vdf_Pmax": 0.317, "Vpf_Pmax": 2.130},
+        {"name": "Ce2RhIn8", "Vdf_0": 0.272, "Vpf_0": 1.977, "Pmax_GPa": 2.4, "Vdf_Pmax": 0.292, "Vpf_Pmax": 2.086},
+        {"name": "Ce2IrIn8", "Vdf_0": 0.297, "Vpf_0": 1.993, "Pmax_GPa": null, "Vdf_Pmax": null, "Vpf_Pmax": null},
+        {"name": "Ce2CoIn8", "Vdf_0": 0.147, "Vpf_0": 2.018, "Pmax_GPa": null, "Vdf_Pmax": null, "Vpf_Pmax": null},
+        {"name": "PuCoGa5", "Vdf_0": 0.955, "Vpf_0": 5.229, "Pmax_GPa": null, "Vdf_Pmax": null, "Vpf_Pmax": null}
+      ]
+    },
+    "dix2009_uniaxial_table1": {
+      "source": "O. M. Dix et al., Phys. Rev. Lett. 102, 197001 (2009) [arXiv:0908.4366v1, Table I, p. 4]",
+      "dTc_dpa_mK_kbar": 56.0,
+      "dTc_dpc_mK_kbar": -66.0,
+      "thermal_exp_dTc_dpa_mK_kbar": 54.0,
+      "thermal_exp_dTc_dpc_mK_kbar": -89.0,
+      "hydrostatic_direct_dTc_dP_mK_kbar": 25.0,
+      "printed_pure_geom_slope_K": 44.0,
+      "rows": [
+        {"label": "CeIrIn5 (P=0)", "Tc_K": 0.40, "ca": 1.6109, "Vpf": 2.0240, "dVpf_pct": null, "Tc_scaled_K": null, "ca_scaled": null},
+        {"label": "CeIrIn5 (29 kbar)", "Tc_K": 1.05, "ca": 1.6099, "Vpf": 2.1277, "dVpf_pct": 5.1, "Tc_scaled_K": 0.4254, "ca_scaled": 1.6109},
+        {"label": "CeCoIn5 (P=0)", "Tc_K": 2.30, "ca": 1.6368, "Vpf": 2.0930, "dVpf_pct": 3.4, "Tc_scaled_K": 0.5116, "ca_scaled": 1.6124},
+        {"label": "CeCoIn5 (14 kbar)", "Tc_K": 2.60, "ca": 1.6435, "Vpf": 2.1578, "dVpf_pct": 6.6, "Tc_scaled_K": 0.4666, "ca_scaled": 1.6119},
+        {"label": "CeRhIn5 (24 kbar)", "Tc_K": 2.50, "ca": 1.6270, "Vpf": 2.1326, "dVpf_pct": 5.4, "Tc_scaled_K": 0.4783, "ca_scaled": 1.6115},
+        {"label": "CeIrIn5 (5.17 kbar, a-axis)", "Tc_K": 0.67, "ca": 1.6158, "Vpf": 2.0312, "dVpf_pct": 0.35, "Tc_scaled_K": 0.5543, "ca_scaled": 1.6137},
+        {"label": "CeIrIn5 (2.42 kbar, c-axis)", "Tc_K": 0.23, "ca": 1.6063, "Vpf": 2.0273, "dVpf_pct": 0.16, "Tc_scaled_K": 0.1880, "ca_scaled": 1.6052}
+      ]
+    },
+    "willers2015_cef_table1": {
+      "source": "T. Willers et al., Proc. Natl. Acad. Sci. U.S.A. 112, 2384 (2015) [arXiv:1309.3409v2, Table I, p. 5]",
+      "sigma_alpha2": 0.005,
+      "rows": [
+        {"name": "CeRhIn5", "x_Ir": 0.0, "alpha2": 0.407, "mu_CEF_par_printed": 1.31, "d_CeIn2_A": 3.2775, "ca_ref": 1.621},
+        {"name": "CeRh0.8Ir0.2In5", "x_Ir": 0.2, "alpha2": 0.387, "mu_CEF_par_printed": 1.30, "d_CeIn2_A": null, "ca_ref": 1.6188},
+        {"name": "CeRh0.7Ir0.3In5", "x_Ir": 0.3, "alpha2": 0.328, "mu_CEF_par_printed": 1.24, "d_CeIn2_A": null, "ca_ref": 1.6177},
+        {"name": "CeRh0.5Ir0.5In5", "x_Ir": 0.5, "alpha2": 0.284, "mu_CEF_par_printed": 1.23, "d_CeIn2_A": null, "ca_ref": 1.6155},
+        {"name": "CeRh0.25Ir0.75In5", "x_Ir": 0.75, "alpha2": 0.242, "mu_CEF_par_printed": 1.20, "d_CeIn2_A": null, "ca_ref": 1.61275},
+        {"name": "CeIrIn5", "x_Ir": 1.0, "alpha2": 0.242, "mu_CEF_par_printed": 1.20, "d_CeIn2_A": 3.272, "ca_ref": 1.610},
+        {"name": "CeCoIn5", "x_Ir": null, "alpha2": 0.123, "mu_CEF_par_printed": 1.20, "d_CeIn2_A": 3.288, "ca_ref": 1.637}
+      ],
+      "willers2010_comparison": {
+        "source": "T. Willers et al., Phys. Rev. B 81, 195114 (2010) [arXiv:1003.0300v1, Sec. II.A]",
+        "CeRhIn5_alpha": 0.62,
+        "CeIrIn5_alpha": 0.50,
+        "CeCoIn5_alpha": 0.36
+      },
+      "printed_linear_mix_alpha2_x05": 0.321
+    },
+    "actinide_breakdown_systems": {
+      "notes": "Cross-checked volume in Zhu 2011 (opened PDF arXiv:1106.4314v1) with lattice constants from journal metadata (flagged individually).",
+      "rows": [
+        {"name": "PuCoGa5", "space_group": "P4/mmm", "a_A": 4.232, "c_A": 6.786, "V_au3_printed_zhu2011": 820.2, "Tc_K": 18.5, "z_ligand_zhu2011": 0.312, "gamma_GGA": 21, "provenance": "V_au3/Tc/z from arXiv:1106.4314v1; a,c cross-checked against Sarrao 2002/Wastin 2003 metadata"},
+        {"name": "PuRhGa5", "space_group": "P4/mmm", "a_A": 4.301, "c_A": 6.857, "V_au3_printed_zhu2011": null, "Tc_K_zhu2011": 8.7, "Tc_K_stewart2017": 8.5, "provenance": "Tc from arXiv:1106.4314v1 and arXiv:1705.05593v2; a,c from Wastin 2003 metadata"},
+        {"name": "PuCoIn5", "space_group": "P4/mmm", "a_A": 4.574, "c_A": 7.439, "V_au3_printed_zhu2011": 1050.5, "Tc_K_zhu2011": 2.5, "Tc_K_koutroulakis2014": 2.3, "z_ligand_zhu2011": 0.306, "gamma_GGA": 18, "gamma_exp": 200, "provenance": "V_au3/Tc/z/gamma from arXiv:1106.4314v1 and arXiv:1312.5404v2; a,c from Bauer et al. JPCM 24, 052206 (2012) metadata"},
+        {"name": "NpPd5Al2", "space_group": "I4/mmm", "a_A": 4.148, "c_A": 14.71, "V_au3_printed_zhu2011": null, "Tc_K": 4.9, "provenance": "Aoki et al., JPSJ 76, 063701 (2007) journal metadata (doubled unit cell along c)"}
+      ]
+    }
+  }
+}
