@@ -217,7 +217,7 @@ struct ModelParams {
     int n_mats = 48;        // positive fermionic Matsubara frequencies w_n = (2n+1)pi T
     bool auto_mats = false; // if true, ensure 2*pi*n_mats*T >= omega_cut
     double omega_cut = 10.0;
-    int n_mats_cap = 256;
+    int n_mats_cap = 512;
 };
 
 // Closed-form exact evaluation of M&L Eq. (7.3):
@@ -832,26 +832,31 @@ struct TcResult {
     double Z_node, Z_anti;
     int evals;
     int n_mats_at_Tc;
+    int sigma_iters;
+    double sigma_diff;
+    int eig_iters;
+    double eig_resid;
 };
 
 TcResult find_Tc(const ModelParams& p, double T_lo = 0.015, double T_hi = 0.40,
-                 double T_tol = 2e-4, double sigma_tol = 1e-5, double eig_tol = 1e-5) {
+                 double T_tol = 2e-4, double sigma_tol = 1e-5, double eig_tol = 1e-5,
+                 int sigma_maxit = 120, int eig_maxit = 160) {
     int evals = 0;
-    auto r_hi = solve_eliashberg_at_T(p, T_hi, sigma_tol, 50, eig_tol, 70);
+    auto r_hi = solve_eliashberg_at_T(p, T_hi, sigma_tol, sigma_maxit, eig_tol, eig_maxit);
     ++evals;
     if (r_hi.lambda_d >= 1.0) {
-        return {false, T_hi, T_hi / p.Tsf, r_hi.lambda_d, T_hi, r_hi.lambda_d, T_hi, r_hi.Z_node, r_hi.Z_antinode, evals, r_hi.n_mats};
+        return {false, T_hi, T_hi / p.Tsf, r_hi.lambda_d, T_hi, r_hi.lambda_d, T_hi, r_hi.Z_node, r_hi.Z_antinode, evals, r_hi.n_mats, r_hi.sigma_iters, r_hi.sigma_max_diff, r_hi.eig_iters, r_hi.eig_resid};
     }
-    auto r_lo = solve_eliashberg_at_T(p, T_lo, sigma_tol, 50, eig_tol, 70);
+    auto r_lo = solve_eliashberg_at_T(p, T_lo, sigma_tol, sigma_maxit, eig_tol, eig_maxit);
     ++evals;
     if (r_lo.lambda_d < 1.0) {
-        return {false, 0.0, 0.0, r_lo.lambda_d, T_lo, r_hi.lambda_d, T_hi, r_lo.Z_node, r_lo.Z_antinode, evals, r_lo.n_mats};
+        return {false, 0.0, 0.0, r_lo.lambda_d, T_lo, r_hi.lambda_d, T_hi, r_lo.Z_node, r_lo.Z_antinode, evals, r_lo.n_mats, r_lo.sigma_iters, r_lo.sigma_max_diff, r_lo.eig_iters, r_lo.eig_resid};
     }
     double a = T_lo, b = T_hi;
     double fa = r_lo.lambda_d - 1.0, fb = r_hi.lambda_d - 1.0;
     SolveResult last = r_lo;
-    for (int it = 0; it < 20; ++it) {
-        if ((b - a) <= T_tol * std::max(0.05, 0.5 * (a + b))) break;
+    for (int it = 0; it < 24; ++it) {
+        if ((b - a) <= T_tol * std::max(0.01, 0.5 * (a + b))) break;
         // Log-linear secant safeguarded by bisection (since Lambda(T) ~ -ln T)
         double m = 0.5 * (a + b);
         if (std::fabs(fa - fb) > 1e-6) {
@@ -859,18 +864,18 @@ TcResult find_Tc(const ModelParams& p, double T_lo = 0.015, double T_hi = 0.40,
             double s = std::exp(log_sec);
             if (s > a + 0.12 * (b - a) && s < b - 0.12 * (b - a)) m = s;
         }
-        auto rm = solve_eliashberg_at_T(p, m, sigma_tol, 50, eig_tol, 70);
+        auto rm = solve_eliashberg_at_T(p, m, sigma_tol, sigma_maxit, eig_tol, eig_maxit);
         ++evals;
         double fm = rm.lambda_d - 1.0;
         last = rm;
-        if (std::fabs(fm) < 2e-4) {
-            return {true, m, m / p.Tsf, r_lo.lambda_d, T_lo, r_hi.lambda_d, T_hi, rm.Z_node, rm.Z_antinode, evals, rm.n_mats};
+        if (std::fabs(fm) < 1e-4) {
+            return {true, m, m / p.Tsf, r_lo.lambda_d, T_lo, r_hi.lambda_d, T_hi, rm.Z_node, rm.Z_antinode, evals, rm.n_mats, rm.sigma_iters, rm.sigma_max_diff, rm.eig_iters, rm.eig_resid};
         }
         if (fm > 0.0) { a = m; fa = fm; }
         else { b = m; fb = fm; }
     }
     double Tc = 0.5 * (a + b);
-    return {true, Tc, Tc / p.Tsf, r_lo.lambda_d, T_lo, r_hi.lambda_d, T_hi, last.Z_node, last.Z_antinode, evals, last.n_mats};
+    return {true, Tc, Tc / p.Tsf, r_lo.lambda_d, T_lo, r_hi.lambda_d, T_hi, last.Z_node, last.Z_antinode, evals, last.n_mats, last.sigma_iters, last.sigma_max_diff, last.eig_iters, last.eig_resid};
 }
 
 void write_tc_json(std::ostream& os, const ModelParams& p, const TcResult& r, const LambdaResult& lr) {
@@ -890,6 +895,10 @@ void write_tc_json(std::ostream& os, const ModelParams& p, const TcResult& r, co
        << ",\"lambda_Z_star\":" << lr.lambda_Z_star
        << ",\"lambda_d_star\":" << lr.lambda_d_star
        << ",\"lambda_ratio\":" << lr.ratio
+       << ",\"sigma_iters\":" << r.sigma_iters
+       << ",\"sigma_diff\":" << r.sigma_diff
+       << ",\"eig_iters\":" << r.eig_iters
+       << ",\"eig_resid\":" << r.eig_resid
        << ",\"evals\":" << r.evals
        << "}";
 }
@@ -916,7 +925,7 @@ int main(int argc, char** argv) {
         p.n_mats = 48;
         p.auto_mats = true;
         p.omega_cut = 10.0;
-        p.n_mats_cap = 128;
+        p.n_mats_cap = 512;
         p.kappa2 = 0.25;
         p.g2chi0 = 5.0;
         auto s0 = solve_eliashberg_at_T(p, 0.16, 1e-6, 60, 1e-6, 80, true);
@@ -960,6 +969,28 @@ int main(int argc, char** argv) {
              << ",\"static_nocut_ratio\":" << lrn.ratio << "}\n";
         return 0;
     }
+    if (mode.rfind("pointx:", 0) == 0) {
+        // pointx:nx:nmats:auto:ocut:ncap:at:am:k2:g2:damp:Tlo:Thi:Ttol:stol:etol:smax:emax
+        std::stringstream ss(mode.substr(7));
+        std::string tok;
+        std::vector<double> args;
+        while (std::getline(ss, tok, ':')) args.push_back(std::stod(tok));
+        if (args.size() != 17) { std::cerr << "bad pointx args\n"; return 1; }
+        ModelParams p;
+        p.nx = p.ny = p.nz = static_cast<int>(args[0]);
+        p.n_mats = static_cast<int>(args[1]);
+        p.auto_mats = (args[2] > 0.5);
+        p.omega_cut = args[3]; p.n_mats_cap = static_cast<int>(args[4]);
+        p.alpha_t = args[5]; p.alpha_m = args[6];
+        p.kappa2 = args[7]; p.g2chi0 = args[8];
+        p.damping_mode = static_cast<int>(args[9]);
+        auto r = find_Tc(p, args[10], args[11], args[12], args[13], args[14],
+                         static_cast<int>(args[15]), static_cast<int>(args[16]));
+        auto lr = compute_static_lambdas(p);
+        write_tc_json(*out, p, r, lr);
+        *out << "\n";
+        return 0;
+    }
     if (mode.rfind("point:", 0) == 0) {
         // point:nx:nmats:auto:at:am:k2:g2:damp:Tlo:Thi:Ttol:stol:etol
         std::stringstream ss(mode.substr(6));
@@ -971,7 +1002,7 @@ int main(int argc, char** argv) {
         p.nx = p.ny = p.nz = static_cast<int>(args[0]);
         p.n_mats = static_cast<int>(args[1]);
         p.auto_mats = (args[2] > 0.5);
-        p.omega_cut = 10.0; p.n_mats_cap = 128;
+        p.omega_cut = 10.0; p.n_mats_cap = 512;
         p.alpha_t = args[3]; p.alpha_m = args[4];
         p.kappa2 = args[5]; p.g2chi0 = args[6];
         p.damping_mode = static_cast<int>(args[7]);
@@ -1013,7 +1044,7 @@ int main(int argc, char** argv) {
                 double pts[5][2] = {{a0,a0},{a0-h,a0},{a0+h,a0},{a0,a0-h},{a0,a0+h}};
                 double tcs[5]; bool oks[5];
                 for (int j = 0; j < 5; ++j) {
-                    ModelParams p; p.nx = p.ny = p.nz = 16; p.n_mats = 48; p.auto_mats = true; p.omega_cut = 10.0; p.n_mats_cap = 128;
+                    ModelParams p; p.nx = p.ny = p.nz = 16; p.n_mats = 48; p.auto_mats = true; p.omega_cut = 10.0; p.n_mats_cap = 512;
                     p.alpha_t = pts[j][0]; p.alpha_m = pts[j][1]; p.kappa2 = k2s[idx]; p.g2chi0 = gs[idx];
                     auto r = find_Tc(p, 0.010, 0.35, 1.5e-4, 1e-6, 1e-6);
                     tcs[j] = r.Tc_over_Tsf; oks[j] = r.found;
@@ -1109,7 +1140,7 @@ int main(int argc, char** argv) {
                 p.n_mats = 48;
                 p.auto_mats = true;
                 p.omega_cut = 10.0;
-                p.n_mats_cap = 128;
+                p.n_mats_cap = 512;
                 p.alpha_t = at;
                 p.alpha_m = am;
                 p.kappa2 = 0.25;
@@ -1127,21 +1158,21 @@ int main(int argc, char** argv) {
     *out << "  ],\n";
 
     // 4. Fine diagonal sweep alpha_t = alpha_m = alpha across weak-to-strong coupling
-    //    AND Hertz-Millis damping comparison!
+    //    AND Hertz-Millis damping comparison (rebracketed to T_lo=0.003, n_mats_cap=512, step 0.05)!
     *out << "  \"anisotropy_coupling_sweeps\": [\n";
     {
         struct Sweep { double kappa2; double g2chi0; int damp; double Tlo; double Thi; };
         Sweep sweeps[] = {
-            {0.25, 2.5, 0, 0.010, 0.20},
-            {0.25, 3.5, 0, 0.012, 0.25},
+            {0.25, 2.5, 0, 0.003, 0.20},
+            {0.25, 3.5, 0, 0.010, 0.25},
             {0.25, 5.0, 0, 0.015, 0.35},
             {0.50, 5.0, 0, 0.010, 0.30},
             {0.50, 10.0, 0, 0.015, 0.45},
             {1.00, 10.0, 0, 0.015, 0.40},
-            {0.25, 5.0, 1, 0.015, 0.35}, // Hertz-Millis constant damping eta = Tsf
-            {0.50, 10.0, 1, 0.015, 0.45}
+            {0.25, 5.0, 1, 0.003, 0.35}, // Hertz-Millis constant damping eta = Tsf
+            {0.50, 10.0, 1, 0.010, 0.45}
         };
-        double alphas[] = {0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00};
+        double alphas[] = {0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00};
         bool first = true;
         for (auto& sw : sweeps) {
             for (double a : alphas) {
@@ -1150,7 +1181,7 @@ int main(int argc, char** argv) {
                 p.n_mats = 48;
                 p.auto_mats = true;
                 p.omega_cut = 10.0;
-                p.n_mats_cap = 128;
+                p.n_mats_cap = 512;
                 p.alpha_t = a;
                 p.alpha_m = a;
                 p.kappa2 = sw.kappa2;
@@ -1221,7 +1252,7 @@ int main(int argc, char** argv) {
                     p.n_mats = 48;
                     p.auto_mats = true;
                     p.omega_cut = 10.0;
-                    p.n_mats_cap = 128;
+                    p.n_mats_cap = 512;
                     p.alpha_t = pts[j][0];
                     p.alpha_m = pts[j][1];
                     p.kappa2 = k2;

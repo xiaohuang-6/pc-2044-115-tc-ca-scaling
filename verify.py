@@ -8,7 +8,7 @@ Usage:
   python3 -B verify.py                 # full verification incl. manifest.json
   python3 -B verify.py --write-certs   # regenerate data/analytic_certificates.json
   python3 -B verify.py --skip-manifest # skip manifest.json check (pre-freeze)
-  python3 -B verify.py --run-tamper    # execute 22 tamper & math-invariant tests
+  python3 -B verify.py --run-tamper    # execute 27 tamper & math-invariant tests
 
 Refuses python3 -O (exit code 2). Zero hardcoded verified/confirmed booleans.
 License: Apache-2.0
@@ -245,83 +245,188 @@ def theorem2_linear_window_and_amplification():
             "dlnTc_dlam": mp.nstr(ln_inv**2, 12),
         }
 
+    # Exact chain-rule curvature decomposition for Tc(x) = Tsf(x) * exp(-1/lam(x))
+    x, nu, A_sym = sp.symbols("x nu A_sym", positive=True)
+    Tsf_f = sp.Function("Tsf")(x)
+    lam_f = sp.Function("lam")(x)
+    Tc_f = Tsf_f * sp.exp(-1 / lam_f)
+    Tc2_expr = sp.expand(sp.diff(Tc_f, x, 2))
+    # Verify Tc'' vanishes at lam = 1/2 conditionally when Tsf' = Tsf'' = 0 and lam'' = 0
+    Tc2_cond = sp.simplify(
+        Tc2_expr.subs({sp.diff(Tsf_f, x): 0, sp.diff(Tsf_f, x, 2): 0, sp.diff(lam_f, x, 2): 0, lam_f: sp.Rational(1, 2)})
+    )
+    assert Tc2_cond == 0, f"Conditional inflection check failed: {Tc2_cond}"
+    # Verify nonlinear decreasing coupling lam(x) ~ x^(-nu) shifts inflection to lam* = nu/(nu-1) > 1
+    g_pow = sp.exp(-A_sym * x**nu)
+    g_pow_2 = sp.simplify(sp.diff(g_pow, x, 2))
+    axn_roots = sp.solve(sp.Eq(g_pow_2, 0), A_sym * x**nu)
+    assert axn_roots == [(nu - 1) / nu], f"Power-law inflection mismatch: {axn_roots}"
+    nl_inflection_shifts = {}
+    for lbl, nv in [("pp_nu2", sp.Integer(2)), ("fp_nu4p5", sp.Rational(9, 2)), ("ff_nu7", sp.Integer(7))]:
+        lam_s = sp.simplify(nv / (nv - 1))
+        tc_r = sp.exp(-(nv - 1) / nv)
+        nl_inflection_shifts[lbl] = {
+            "lam_star_shifted": str(lam_s),
+            "Tc_over_Tsf_at_shifted_inflection": mp.nstr(mp.exp(-mp.mpf(float((nv - 1) / nv))), 10),
+        }
+    # Verify concave increasing coupling (lam'' < 0, Tsf constant) makes Tc''(lam=1/2) strictly negative
+    lam2_sym = sp.symbols("lam2_neg", negative=True)
+    Tc2_concave = sp.simplify(
+        Tc2_expr.subs({sp.diff(Tsf_f, x): 0, sp.diff(Tsf_f, x, 2): 0, sp.diff(lam_f, x, 2): lam2_sym, lam_f: sp.Rational(1, 2)})
+    )
+    assert Tc2_concave.subs({Tsf_f: 1, lam2_sym: -1}) < 0
+
+    # Admissible fixed-Tsf bands placing both endpoints inside the 5% tangent window [r_lo, r_hi]
+    r5_lo = mp.mpf(windows["eps_0.05"]["Tc_over_Tsf_lo"])
+    r5_hi = mp.mpf(windows["eps_0.05"]["Tc_over_Tsf_hi"])
+    tsf_bands = {
+        "ce_115_digitized_0p391_to_2p297_K": {
+            "Tc_ratio": mp.nstr(mp.mpf("2.297") / mp.mpf("0.391"), 6),
+            "Tsf_lo_K": mp.nstr(mp.mpf("2.297") / r5_hi, 6),
+            "Tsf_hi_K": mp.nstr(mp.mpf("0.391") / r5_lo, 6),
+        },
+        "ce_115_printed_0p40_to_2p30_K": {
+            "Tc_ratio": mp.nstr(mp.mpf("2.30") / mp.mpf("0.40"), 6),
+            "Tsf_lo_K": mp.nstr(mp.mpf("2.30") / r5_hi, 6),
+            "Tsf_hi_K": mp.nstr(mp.mpf("0.40") / r5_lo, 6),
+        },
+        "pu_115_digitized_8p588_to_18p535_K": {
+            "Tc_ratio": mp.nstr(mp.mpf("18.535") / mp.mpf("8.588"), 6),
+            "Tsf_lo_K": mp.nstr(mp.mpf("18.535") / r5_hi, 6),
+            "Tsf_hi_K": mp.nstr(mp.mpf("8.588") / r5_lo, 6),
+        },
+        "pu_115_printed_8p5_to_18p5_K": {
+            "Tc_ratio": mp.nstr(mp.mpf("18.5") / mp.mpf("8.5"), 6),
+            "Tsf_lo_K": mp.nstr(mp.mpf("18.5") / r5_hi, 6),
+            "Tsf_hi_K": mp.nstr(mp.mpf("8.5") / r5_lo, 6),
+        },
+    }
+
     return {
+        "window_status": "conditional_on_constant_Tsf_and_linear_lambda_of_ca",
         "inflection_lam_star": "1/2",
         "Tc_over_Tsf_at_inflection": mp.nstr(f_star, 18),
         "max_slope_over_Tsf": mp.nstr(slope_star, 18),
         "f3_over_f_at_inflection": "-32",
         "linear_windows": windows,
+        "admissible_fixed_Tsf_5pct_K": tsf_bands,
+        "nonlinear_decreasing_lambda_inflection_shift": nl_inflection_shifts,
+        "chain_rule_cond_at_half_residual": str(Tc2_cond),
         "amplification_table": amp_table,
     }
 
 
 # ==============================================================================
-# Theorem 3: Harrison hopping-anisotropy map, deficit factor & Pu/Ce ratio
+# Estimate 3 (formerly Theorem 3): Numerical Harrison hopping-anisotropy deficit
+# along assumed common anisotropy path (alpha_t = alpha_m = alpha) + superexchange
+# path (alpha_m = alpha_t^2) robustness check and Pu/Ce slope-ratio decomposition.
+# Narrowed explicitly to a numerical estimate (not a rigorous theorem or bound).
 # ==============================================================================
-def theorem3_harrison_and_slope_ratio(exp_data, stats_A, cpp_data):
+def max_log_secant(rows, xkey="alpha_t"):
+    rows_s = sorted([r for r in rows if r["found"] and r["Tc_over_Tsf"] > 0], key=lambda r: r[xkey])
+    best_s = -1.0
+    best_iv = None
+    for i in range(len(rows_s) - 1):
+        a0, a1 = rows_s[i][xkey], rows_s[i + 1][xkey]
+        t0, t1 = rows_s[i]["Tc_over_Tsf"], rows_s[i + 1]["Tc_over_Tsf"]
+        s = -(math.log(t1) - math.log(t0)) / (a1 - a0)
+        if s > best_s:
+            best_s = s
+            best_iv = {"a0": a0, "a1": a1, "Tc_Tsf_0": t0, "Tc_Tsf_1": t1}
+    return best_s, best_iv
+
+
+def local_log_secant(rows, a_target, xkey="alpha_t"):
+    rows_s = sorted([r for r in rows if r["found"] and r["Tc_over_Tsf"] > 0], key=lambda r: r[xkey])
+    for i in range(len(rows_s) - 1):
+        a0, a1 = rows_s[i][xkey], rows_s[i + 1][xkey]
+        if a0 <= a_target <= a1:
+            t0, t1 = rows_s[i]["Tc_over_Tsf"], rows_s[i + 1]["Tc_over_Tsf"]
+            return -(math.log(t1) - math.log(t0)) / (a1 - a0), [a0, a1]
+    raise AssertionError(f"Target alpha={a_target} outside sweep range")
+
+
+def estimate3_harrison_and_slope_ratio(exp_data, stats_A, cpp_data):
     ca_ce = mp.mpf("1.623")
-    ca_pu = mp.mpf("1.599")
-
-    # Compute pure geometric M&L log-slope from C++17 partial derivatives / sweeps
     sweeps = cpp_data["anisotropy_coupling_sweeps"]
-    pds = cpp_data["partial_derivatives"]
-    # Pick diagonal M&L benchmark (kappa^2=0.25, g2chi0=5.0, damp=0)
-    diag_ml = [r for r in sweeps if r["kappa2"] == 0.25 and r["g2chi0"] == 5.0 and r["damping_mode"] == 0]
-    diag_ml.sort(key=lambda r: r["alpha_t"])
-    # Estimate max |d ln(Tc/Tsf) / d alpha| across 0 <= alpha <= 1
-    max_dln_dalpha = 0.0
-    max_dln_info = None
-    for i in range(len(diag_ml) - 1):
-        a0, a1 = diag_ml[i]["alpha_t"], diag_ml[i + 1]["alpha_t"]
-        t0, t1 = diag_ml[i]["Tc_over_Tsf"], diag_ml[i + 1]["Tc_over_Tsf"]
-        if t0 > 0 and t1 > 0:
-            s = -(math.log(t1) - math.log(t0)) / (a1 - a0)
-            if s > max_dln_dalpha:
-                max_dln_dalpha = s
-                max_dln_info = {"a0": a0, "a1": a1, "Tc_Tsf_0": t0, "Tc_Tsf_1": t1}
+    rev1 = cpp_data["rev1_convergence_and_paths"]
 
-    # Also weak-coupling sweep (kappa^2=0.25, g2chi0=2.5 and 3.5)
+    # Primary uniform-step (0.05) 16^3 benchmark common-path curve
+    diag_ml_16 = [r for r in sweeps if r["kappa2"] == 0.25 and r["g2chi0"] == 5.0 and r["damping_mode"] == 0]
+    max_s_16, iv_16 = max_log_secant(diag_ml_16)
+
+    # Higher-resolution convergence & alternative-path benchmark curves
+    bench_n24 = rev1["bench_common_n24_M64"]
+    bench_n20 = rev1["bench_common_n20_M128"]
+    bench_n32 = rev1["bench_common_n32_M64"]
+    se_bench_n24 = rev1["bench_superexchange_n24_M64"]
+    se_weak_n24 = rev1["weak_superexchange_n24_M128"]
+    assert all(r["found"] and r["Tc_over_Tsf"] > 0 for r in bench_n24 + bench_n20 + bench_n32 + se_bench_n24 + se_weak_n24)
+
+    max_s_24, iv_24 = max_log_secant(bench_n24)
+    max_s_20, iv_20 = max_log_secant(bench_n20)
+    max_s_32, iv_32 = max_log_secant(bench_n32)
+    max_s_se_b, iv_se_b = max_log_secant(se_bench_n24)
+    max_s_se_w, iv_se_w = max_log_secant(se_weak_n24)
+
+    # Conservative upper envelope across all tested benchmark grids (16, 20, 24, 32)
+    env_bench_slope = max(max_s_16, max_s_20, max_s_24, max_s_32)
+
+    # Verify superexchange benchmark curve is strictly decreasing with alpha_t
+    se_b_sorted = sorted(se_bench_n24, key=lambda r: r["alpha_t"])
+    assert all(se_b_sorted[i]["Tc_over_Tsf"] > se_b_sorted[i + 1]["Tc_over_Tsf"] for i in range(len(se_b_sorted) - 1))
+
+    # Rebracketed sweep summary (ALL 8 sweeps x 21 points = 168 points, zero failures)
     weak_slopes = {}
     for k2, g2, dm in [(0.25, 2.5, 0), (0.25, 3.5, 0), (0.25, 5.0, 0), (0.50, 5.0, 0), (0.50, 10.0, 0), (1.00, 10.0, 0), (0.25, 5.0, 1), (0.50, 10.0, 1)]:
-        rows = sorted([r for r in sweeps if r["kappa2"] == k2 and r["g2chi0"] == g2 and r["damping_mode"] == dm and r["found"] and r["Tc_over_Tsf"] > 0], key=lambda r: r["alpha_t"])
-        if len(rows) >= 2:
-            best = max(
-                -(math.log(rows[i + 1]["Tc_over_Tsf"]) - math.log(rows[i]["Tc_over_Tsf"])) / (rows[i + 1]["alpha_t"] - rows[i]["alpha_t"])
-                for i in range(len(rows) - 1)
-            )
-            weak_slopes[f"k2={k2}_g={g2}_d={dm}"] = {
-                "n_found": len(rows),
-                "Tc_2D_over_Tsf": round(rows[0]["Tc_over_Tsf"], 6),
-                "Tc_min_found": round(rows[-1]["Tc_over_Tsf"], 6),
-                "alpha_max_found": rows[-1]["alpha_t"],
-                "max_neg_dlnTc_dalpha": round(best, 4),
-            }
+        rows = sorted([r for r in sweeps if r["kappa2"] == k2 and r["g2chi0"] == g2 and r["damping_mode"] == dm], key=lambda r: r["alpha_t"])
+        assert len(rows) == 21 and all(r["found"] and r["Tc_over_Tsf"] > 0 for r in rows), f"Incomplete sweep {(k2, g2, dm)}"
+        best, biv = max_log_secant(rows)
+        weak_slopes[f"k2={k2}_g={g2}_d={dm}"] = {
+            "n_found": len(rows),
+            "n_total": len(rows),
+            "Tc_2D_over_Tsf": round(rows[0]["Tc_over_Tsf"], 6),
+            "Tc_3D_over_Tsf": round(rows[-1]["Tc_over_Tsf"], 6),
+            "ratio_2D_over_3D": round(rows[0]["Tc_over_Tsf"] / rows[-1]["Tc_over_Tsf"], 4),
+            "Tc_min_found": round(min(r["Tc_over_Tsf"] for r in rows), 6),
+            "max_neg_dlnTc_dalpha_step005": round(best, 4),
+            "max_interval": [biv["a0"], biv["a1"]],
+        }
 
-    # Harrison power-law alpha(c/a) = (a/c)^nu, |d alpha / d(c/a)| = nu * (a/c)^(nu+1)
-    # Using exact 80-dps mpmath.iv
-    ce_log_exp = mp.mpf(str(stats_A["ce_115"]["exp_dlnTc_dca"]))
-    pu_log_exp = mp.mpf(str(stats_A["pu_115"]["exp_dlnTc_dca"]))
+    # Exact analytic Harrison geometric derivatives via 80-dps mpmath.iv,
+    # paired with plain-float numerical Eliashberg estimates (never zero-width intervals!).
+    ce_log_exp = float(stats_A["ce_115"]["exp_dlnTc_dca"])
     harrison = {}
     for label, nu_str in [("pp_nu2", "2"), ("fp_nu4p5", "4.5"), ("ff_nu7", "7")]:
-        nu = mp.iv.mpf(nu_str)
+        nu_iv = mp.iv.mpf(nu_str)
         c_iv = mp.iv.mpf(ca_ce)
-        alpha_val = (1 / c_iv) ** nu
-        dalpha_dca = nu * (1 / c_iv) ** (nu + 1)
-        # Multiply by |d ln Tc / d alpha| for benchmark k2=0.25, g=5
-        geom_ml_bench = dalpha_dca * mp.iv.mpf(str(max_dln_dalpha))
-        deficit_ce = mp.iv.mpf(ce_log_exp) / geom_ml_bench
-        # Required exponential decay parameter 2*beta*a so |d alpha / d(c/a)| = 2*beta*a * alpha
-        # Using alpha = (a/c)^nu as the baseline value at c/a = 1.623:
-        dln_tc_dalpha_ref = mp.mpf(str(max_dln_dalpha))
-        alpha_lo = mp.mpf(str(alpha_val.a).strip("[]").split(",")[0])
-        req_2beta_a = ce_log_exp / (dln_tc_dalpha_ref * alpha_lo)
+        alpha_iv = (1 / c_iv) ** nu_iv
+        dalpha_iv = nu_iv * (1 / c_iv) ** (nu_iv + 1)
+        alpha_f = float((1 / ca_ce) ** mp.mpf(nu_str))
+        da_f = float(mp.mpf(nu_str) * (1 / ca_ce) ** (mp.mpf(nu_str) + 1))
+
+        loc_24_c, loc_24_c_iv = local_log_secant(bench_n24, alpha_f)
+        loc_24_se, loc_24_se_iv = local_log_secant(se_bench_n24, alpha_f)
+        loc_24_sew, loc_24_sew_iv = local_log_secant(se_weak_n24, alpha_f)
+
         harrison[label] = {
             "nu": nu_str,
-            "alpha_at_ce_1p623": iv_str(alpha_val, 10),
-            "abs_dalpha_dca_at_ce": iv_str(dalpha_dca, 10),
-            "pure_ML_bench_dlnTc_dca": iv_str(geom_ml_bench, 10),
-            "deficit_factor_vs_Ce_exp": iv_str(deficit_ce, 10),
-            "required_2beta_a_if_exp_tunneling": mp.nstr(req_2beta_a, 8),
+            "alpha_at_ce_1p623_iv": iv_str(alpha_iv, 10),
+            "abs_dalpha_dca_at_ce_iv": iv_str(dalpha_iv, 10),
+            "local_n24_common_secant": round(loc_24_c, 4),
+            "local_n24_common_interval": loc_24_c_iv,
+            "local_n24_common_deficit": round(ce_log_exp / (loc_24_c * da_f), 1),
+            "global_n16_common_deficit": round(ce_log_exp / (max_s_16 * da_f), 1),
+            "global_n24_common_deficit": round(ce_log_exp / (max_s_24 * da_f), 1),
+            "global_grid_env_common_dlnTc_dca": round(env_bench_slope * da_f, 4),
+            "global_grid_env_common_deficit": round(ce_log_exp / (env_bench_slope * da_f), 1),
+            "local_n24_superexchange_secant": round(loc_24_se, 4),
+            "local_n24_superexchange_interval": loc_24_se_iv,
+            "local_n24_superexchange_deficit": round(ce_log_exp / (loc_24_se * da_f), 1),
+            "global_n24_superexchange_deficit": round(ce_log_exp / (max_s_se_b * da_f), 1),
+            "local_n24_weak_superexchange_deficit": round(ce_log_exp / (loc_24_sew * da_f), 1),
+            "global_n24_weak_superexchange_deficit": round(ce_log_exp / (max_s_se_w * da_f), 1),
+            "required_2beta_a_env_if_exp_tunneling": round(ce_log_exp / (env_bench_slope * alpha_f), 2),
         }
 
     # Kumar 2004 Table II V_pf scale ratio
@@ -333,20 +438,24 @@ def theorem3_harrison_and_slope_ratio(exp_data, stats_A, cpp_data):
     vpf_pmax_vals = [vpf_max["CeRhIn5"], vpf_max["CeIrIn5"], vpf_max["CeCoIn5"]]
     vpf_pmax_rel_spread = (max(vpf_pmax_vals) - min(vpf_pmax_vals)) / (sum(vpf_pmax_vals) / 3)
 
-    # Also check M&L weak-coupling max slope against Ce experimental log slope!
-    best_weak_key = max(weak_slopes.keys(), key=lambda k: weak_slopes[k]["max_neg_dlnTc_dalpha"])
-    best_weak_val = weak_slopes[best_weak_key]["max_neg_dlnTc_dalpha"]
-    # Evaluate for ff (nu=7) with weak-coupling Eliashberg!
-    dalpha_ff_ce = 7.0 * (1.0 / 1.623) ** 8
-    weak_geom_ff = best_weak_val * dalpha_ff_ce
-
     return {
-        "ML_bench_max_neg_dlnTc_dalpha": round(max_dln_dalpha, 6),
-        "ML_bench_interval": max_dln_info,
-        "sweep_max_slopes": weak_slopes,
-        "best_weak_sweep_key": best_weak_key,
-        "best_weak_dlnTc_dca_ff_nu7": round(weak_geom_ff, 6),
-        "harrison_bounds_ce_1p623": harrison,
+        "status": "numerical_estimate_not_theorem",
+        "path_assumption": "common path alpha_t = alpha_m = alpha (plus superexchange path alpha_m = alpha_t^2 robustness check)",
+        "ML_bench_n16_step005_max_secant": round(max_s_16, 6),
+        "ML_bench_n16_step005_interval": iv_16,
+        "ML_bench_n24_fine_max_secant": round(max_s_24, 6),
+        "ML_bench_n24_fine_interval": iv_24,
+        "ML_bench_n20_070_100_max_secant": round(max_s_20, 6),
+        "ML_bench_n20_070_100_interval": iv_20,
+        "ML_bench_n32_070_100_max_secant": round(max_s_32, 6),
+        "ML_bench_n32_070_100_interval": iv_32,
+        "ML_bench_grid_envelope_max_secant": round(env_bench_slope, 6),
+        "superexchange_bench_n24_max_secant": round(max_s_se_b, 6),
+        "superexchange_bench_n24_interval": iv_se_b,
+        "superexchange_weak_n24_max_secant": round(max_s_se_w, 6),
+        "superexchange_weak_n24_interval": iv_se_w,
+        "sweep_max_slopes_16_rebracketed": weak_slopes,
+        "harrison_estimates_ce_1p623": harrison,
         "Vpf_PuCoGa5_over_CeCoIn5_sq": mp.nstr(vpf_ratio_sq, 10),
         "Tc_PuCoGa5_over_CeCoIn5": mp.nstr(tc_end_ratio, 10),
         "Vpf_Pmax_Ce115_rel_spread": mp.nstr(vpf_pmax_rel_spread, 8),
@@ -536,6 +645,73 @@ def york_fit(x, y, sx, sy, maxit=200, tol=1e-14):
     }
 
 
+def eiv_quad_compare(x, y, sx, sy, york_chi2):
+    """Exact bivariate errors-in-variables linear vs. quadratic chi^2 comparison."""
+    xc = x - np.mean(x)
+    st = float(np.std(xc))
+    xn = xc / st
+    sxn = sx / st
+    n = len(x)
+
+    # Independent profile check of linear EIV chi2 vs York (2004)
+    def lin_obj(p):
+        return np.sum((y - p[0] - p[1] * xn) ** 2 / (sy ** 2 + (p[1] * sxn) ** 2))
+    b0, a0 = np.polyfit(xn, y, 1)
+    rlin = optimize.minimize(lin_obj, [a0, b0], method="Nelder-Mead", options={"xatol": 1e-14, "fatol": 1e-14, "maxiter": 20000})
+    rlin = optimize.minimize(lin_obj, rlin.x, method="BFGS", options={"gtol": 1e-13})
+    chi2_lin = float(rlin.fun)
+    assert abs(chi2_lin - york_chi2) < 1e-8, f"Linear EIV vs York chi2 mismatch: {chi2_lin} vs {york_chi2}"
+
+    # Exact joint bivariate least-squares for quadratic model (a + b*t_i + c*t_i^2)
+    c0, bq0, aq0 = np.polyfit(xn, y, 2)[::-1]
+    def resid(theta):
+        a, b, c = theta[:3]
+        t = theta[3:]
+        return np.concatenate([(xn - t) / sxn, (y - (a + b * t + c * t ** 2)) / sy])
+    res = optimize.least_squares(resid, np.concatenate([[aq0, bq0, c0], xn]), method="lm", ftol=1e-15, xtol=1e-15, gtol=1e-15, max_nfev=50000)
+    chi2_quad = float(np.sum(res.fun ** 2))
+    J = res.jac
+    cov = np.linalg.inv(J.T @ J)
+    c2_K = float(res.x[2] / (st ** 2))
+    sig_c2_K = float(math.sqrt(cov[2, 2]) / (st ** 2))
+    dchi2 = chi2_lin - chi2_quad
+    p_lrt = float(stats.chi2.sf(max(0.0, dchi2), 1))
+
+    # Fixed-noise EIV AICc (k=2 linear, k=3 quadratic)
+    def eiv_aicc(chi2, k):
+        aic = chi2 + 2 * k
+        return float(aic + (2 * k * (k + 1)) / (n - k - 1)) if n > k + 1 else float("inf")
+
+    # y-error-only WLS chi2 comparison (for contrast showing effect of omitting sigma_ca)
+    def wls_chi2(deg):
+        X = np.column_stack([xn ** k for k in range(deg + 1)])
+        W = np.diag(1.0 / sy ** 2)
+        beta = np.linalg.solve(X.T @ W @ X, X.T @ W @ y)
+        return float(np.sum(((y - X @ beta) / sy) ** 2))
+    y_cl, y_cq = wls_chi2(1), wls_chi2(2)
+    y_dchi2 = y_cl - y_cq
+
+    return {
+        "chi2_lin": chi2_lin,
+        "dof_lin": int(n - 2),
+        "p_lin": float(stats.chi2.sf(chi2_lin, n - 2)),
+        "chi2_quad": chi2_quad,
+        "dof_quad": int(n - 3),
+        "p_quad": float(stats.chi2.sf(chi2_quad, n - 3)),
+        "delta_chi2": dchi2,
+        "lrt_p_chi2_1": p_lrt,
+        "c2_K": c2_K,
+        "sigma_c2_K": sig_c2_K,
+        "z_c2": float(c2_K / sig_c2_K),
+        "eiv_aicc_lin": eiv_aicc(chi2_lin, 2),
+        "eiv_aicc_quad": eiv_aicc(chi2_quad, 3),
+        "yonly_wls_chi2_lin": y_cl,
+        "yonly_wls_chi2_quad": y_cq,
+        "yonly_wls_delta_chi2": y_dchi2,
+        "yonly_wls_lrt_p": float(stats.chi2.sf(max(0.0, y_dchi2), 1)),
+    }
+
+
 def aicc_bic(rss, n, k):
     # Gaussian MLE log-lik up to additive constant: -n/2 * log(rss/n)
     rss_s = max(float(rss), 1e-30)
@@ -569,8 +745,9 @@ def analyze_family(rows, seed=2044, n_boot=4000):
     wls_int, wls_slp = float(beta_wls[0]), float(beta_wls[1])
     wls_slp_err = float(math.sqrt(cov_wls[1, 1]))
 
-    # Exact York EIV
+    # Exact York EIV + bivariate EIV linear vs. quadratic comparison
     york = york_fit(x, y, sx, sy)
+    eiv_comp = eiv_quad_compare(x, y, sx, sy, york["chi2"])
 
     # Quadratic curvature test
     xc = x - np.mean(x)
@@ -626,6 +803,7 @@ def analyze_family(rows, seed=2044, n_boot=4000):
         "wls_slope_K": wls_slp,
         "wls_sigma_slope_K": wls_slp_err,
         "york_eiv": york,
+        "eiv_model_comparison": eiv_comp,
         "exp_dlnTc_dca": float(ln_slp),
         "exp_nl_dlnTc_dca": float(popt_exp[1]),
         "mid_rel_slope": rel_mid,
@@ -666,6 +844,39 @@ def statistical_reanalysis(exp_data):
     # Also Ce-115 excluding CeCo0.5Ir0.5In5 (two heat-capacity transitions!)
     ce_no_coir = [r for r in ce_rows if r["name"] != "CeCo0.5Ir0.5In5"]
     ce_clean = analyze_family(ce_no_coir, seed=204403, n_boot=4000)
+
+    # All 6 leave-one-out subsets of Ce-115: OLS vs. bivariate EIV curvature sensitivity
+    ce_loo_curv = []
+    for i in range(len(ce_rows)):
+        sub = [r for j, r in enumerate(ce_rows) if j != i]
+        xs = np.array([r["ca"] for r in sub], dtype=float)
+        ys = np.array([r["Tc_K"] for r in sub], dtype=float)
+        sxs = np.array([r["sigma_ca"] for r in sub], dtype=float)
+        sys_e = np.array([r["sigma_Tc_K"] for r in sub], dtype=float)
+        xc = xs - np.mean(xs)
+        b_l, a_l = np.polyfit(xc, ys, 1)
+        rss_l = float(np.sum((ys - (a_l + b_l * xc)) ** 2))
+        c2_o, c1_o, c0_o = np.polyfit(xc, ys, 2)
+        rss_q = float(np.sum((ys - (c0_o + c1_o * xc + c2_o * xc ** 2)) ** 2))
+        F_o = (rss_l - rss_q) / (rss_q / 2.0)
+        p_o = float(stats.f.sf(F_o, 1, 2))
+        yk = york_fit(xs, ys, sxs, sys_e)
+        ec = eiv_quad_compare(xs, ys, sxs, sys_e, yk["chi2"])
+        ce_loo_curv.append({
+            "dropped": ce_rows[i]["name"],
+            "ols_c2_K": round(float(c2_o), 2),
+            "ols_F": round(float(F_o), 3),
+            "ols_p": round(p_o, 5),
+            "eiv_chi2_lin": round(ec["chi2_lin"], 4),
+            "eiv_chi2_quad": round(ec["chi2_quad"], 4),
+            "eiv_delta_chi2": round(ec["delta_chi2"], 4),
+            "eiv_lrt_p": round(ec["lrt_p_chi2_1"], 4),
+            "eiv_c2_K": round(ec["c2_K"], 1),
+        })
+    # Enforce honest bivariate EIV conclusion: linearity is NOT rejected on Ce-115 (n=6 or n=5) or Pu-115 (n=4)
+    assert ce_res["eiv_model_comparison"]["delta_chi2"] < 3.0 and ce_res["eiv_model_comparison"]["lrt_p_chi2_1"] > 0.10
+    assert ce_clean["eiv_model_comparison"]["delta_chi2"] < 3.0 and ce_clean["eiv_model_comparison"]["lrt_p_chi2_1"] > 0.10
+    assert pu_res["eiv_model_comparison"]["delta_chi2"] < 3.0 and pu_res["eiv_model_comparison"]["lrt_p_chi2_1"] > 0.10
 
     # Breakdown 1: CeRhIn5 pressure non-monotonicity (Kumar 2004 PRB 69 Table I)
     pr_rows = exp_data["dataset_B_printed_primary"]["cerhin5_pressure_kumar2004_table1"]["rows"]
@@ -712,6 +923,7 @@ def statistical_reanalysis(exp_data):
     return {
         "ce_115": {**ce_res, "exp_dlnTc_dca": ce_res["exp_dlnTc_dca"]},
         "ce_115_excl_CoIr": ce_clean,
+        "ce_115_loo_curvature_sensitivity": ce_loo_curv,
         "pu_115": {**pu_res, "exp_dlnTc_dca": pu_res["exp_dlnTc_dca"]},
         "pu_over_ce_abs_slope_ratio_OLS": pu_res["ols_slope_K"] / ce_res["ols_slope_K"],
         "pu_over_ce_abs_slope_ratio_York": pu_res["york_eiv"]["slope"] / ce_res["york_eiv"]["slope"],
@@ -932,13 +1144,58 @@ def run_all_checks(root: Path, write_certs=False, skip_manifest=False):
     thm1 = theorem1_spectral_integral()
     thm2 = theorem2_linear_window_and_amplification()
     stats_all = statistical_reanalysis(exp_data)
-    thm3 = theorem3_harrison_and_slope_ratio(exp_data, stats_all, cpp_data)
+    est3 = estimate3_harrison_and_slope_ratio(exp_data, stats_all, cpp_data)
     thm4 = theorem4_dix2009_audit(exp_data)
     thm5 = theorem5_cef_gamma7(exp_data)
     xchk = python_crosscheck_cpp(cpp_data)
 
+    # Check ALL sweeps rebracketed & converged (zero failed transitions!)
+    sweeps = cpp_data["anisotropy_coupling_sweeps"]
+    assert len(sweeps) == 168, f"Expected 168 sweep points (8x21), got {len(sweeps)}"
+    assert all(r["found"] and r["Tc_over_Tsf"] > 0 for r in sweeps), "Failed transition detected in anisotropy_coupling_sweeps!"
+    assert all(r["sigma_diff"] <= 2e-5 and r["eig_resid"] <= 2e-5 for r in sweeps), "Unconverged sweep point detected!"
+
+    # Check rev1 convergence matrices (all found & converged; summarize finite-grid aliasing)
+    rev1 = cpp_data["rev1_convergence_and_paths"]
+    w08 = rev1["weak_k025_g25_a080_nx_M"]
+    h10 = rev1["hm_k025_g50_a100_nx_M"]
+    assert len(w08) == 12 and len(h10) == 12
+    assert all(r["found"] and r["sigma_diff"] <= 2e-5 and r["eig_resid"] <= 2e-5 for r in w08 + h10)
+    w08_map = {(r["nx"], r["n_mats"]): r["Tc_over_Tsf"] for r in w08}
+    h10_map = {(r["nx"], r["n_mats"]): r["Tc_over_Tsf"] for r in h10}
+    w08_mats_rel_32 = abs(w08_map[(32, 256)] - w08_map[(32, 128)]) / w08_map[(32, 256)]
+    h10_mats_rel_32 = abs(h10_map[(32, 256)] - h10_map[(32, 128)]) / h10_map[(32, 256)]
+    assert w08_mats_rel_32 < 0.05 and h10_mats_rel_32 < 0.10
+    w08_m256 = [w08_map[(nx, 256)] for nx in (16, 20, 24, 32)]
+    h10_m256 = [h10_map[(nx, 256)] for nx in (16, 20, 24, 32)]
+    pd24 = rev1["partial_derivatives_n24"]
+    assert len(pd24) == 3 and all(r["all_found"] for r in pd24)
+    rev1_conv_summary = {
+        "weak_a080_16_M128": round(w08_map[(16, 128)], 6),
+        "weak_a080_20_M128": round(w08_map[(20, 128)], 6),
+        "weak_a080_24_M256": round(w08_map[(24, 256)], 6),
+        "weak_a080_32_M256": round(w08_map[(32, 256)], 6),
+        "weak_a080_mats_rel_32_128_to_256": round(w08_mats_rel_32, 4),
+        "weak_a080_grid_M256_min_max": [round(min(w08_m256), 6), round(max(w08_m256), 6)],
+        "hm_a100_16_M256": round(h10_map[(16, 256)], 6),
+        "hm_a100_20_M256": round(h10_map[(20, 256)], 6),
+        "hm_a100_24_M256": round(h10_map[(24, 256)], 6),
+        "hm_a100_32_M256": round(h10_map[(32, 256)], 6),
+        "hm_a100_mats_rel_32_128_to_256": round(h10_mats_rel_32, 4),
+        "hm_a100_grid_M256_min_max": [round(min(h10_m256), 6), round(max(h10_m256), 6)],
+        "pd24_crossover_check": [
+            {
+                "alpha0": r["alpha0"],
+                "dlnTc_dalpha_t": round(r["dlnTc_dalpha_t"], 4),
+                "dlnTc_dalpha_m": round(r["dlnTc_dalpha_m"], 4),
+            }
+            for r in pd24
+        ],
+    }
+
     # Check M&L Fig. 1a qualitative benchmark bounds from C++17 data
     surf = cpp_data["ml_fig1a_surface"]
+    assert all(r["found"] and r["sigma_diff"] <= 2e-5 and r["eig_resid"] <= 2e-5 for r in surf)
     by_aa = {(r["alpha_t"], r["alpha_m"]): r["Tc_over_Tsf"] for r in surf}
     tc_2d = by_aa[(0.0, 0.0)]
     tc_3d = by_aa[(1.0, 1.0)]
@@ -955,6 +1212,7 @@ def run_all_checks(root: Path, write_certs=False, skip_manifest=False):
 
     # Check convergence stability 16^3 M=64 vs 16^3 M=128 vs 24^3 M=32 at 2D and 3D
     conv = cpp_data["convergence"]
+    assert all(r["found"] for r in conv)
     c_2d_16_64 = [r["Tc_over_Tsf"] for r in conv if r["nx"] == 16 and r["n_mats"] == 64 and r["alpha_t"] == 0.0][0]
     c_2d_16_128 = [r["Tc_over_Tsf"] for r in conv if r["nx"] == 16 and r["n_mats"] == 128 and r["alpha_t"] == 0.0][0]
     c_2d_24_32 = [r["Tc_over_Tsf"] for r in conv if r["nx"] == 24 and r["n_mats"] == 32 and r["alpha_t"] == 0.0][0]
@@ -962,17 +1220,18 @@ def run_all_checks(root: Path, write_certs=False, skip_manifest=False):
     conv_2d_grid_rel = abs(c_2d_24_32 - c_2d_16_64) / c_2d_24_32
     assert conv_2d_mats_rel < 0.05 and conv_2d_grid_rel < 0.08
 
-    # Check Hertz-Millis robustness: still strictly decreasing 2D -> 3D
-    hm = sorted([r for r in cpp_data["anisotropy_coupling_sweeps"] if r["kappa2"] == 0.25 and r["g2chi0"] == 5.0 and r["damping_mode"] == 1 and r["found"]], key=lambda r: r["alpha_t"])
-    assert len(hm) >= 10 and hm[0]["Tc_over_Tsf"] > hm[-1]["Tc_over_Tsf"] > 0.0
+    # Check Hertz-Millis robustness: all 21 points found, still strictly decreasing 2D -> 3D
+    hm = sorted([r for r in sweeps if r["kappa2"] == 0.25 and r["g2chi0"] == 5.0 and r["damping_mode"] == 1 and r["found"]], key=lambda r: r["alpha_t"])
+    assert len(hm) == 21 and hm[0]["Tc_over_Tsf"] > hm[-1]["Tc_over_Tsf"] > 0.0
 
     certs = {
-        "schema": "pc2044-certificates/1",
+        "schema": "pc2044-certificates/2",
         "theorem1_spectral_integral": thm1,
         "theorem2_linear_window": thm2,
-        "theorem3_harrison_and_ratio": thm3,
+        "estimate3_harrison_and_ratio": est3,
         "theorem4_dix2009": thm4,
         "theorem5_cef_gamma7": thm5,
+        "rev1_convergence_summary": rev1_conv_summary,
         "statistical_reanalysis": stats_all,
         "cpp_python_crosscheck": xchk,
     }
@@ -994,6 +1253,8 @@ def run_all_checks(root: Path, write_certs=False, skip_manifest=False):
     summary = {
         "audit_calc_count": str(len(calc_ids)),
         "audit_manual_count": str(len(man_ids)),
+        "ce5_eiv_dchi2": f"{stats_all['ce_115_excl_CoIr']['eiv_model_comparison']['delta_chi2']:.4f}",
+        "ce5_eiv_lrt_p": f"{stats_all['ce_115_excl_CoIr']['eiv_model_comparison']['lrt_p_chi2_1']:.4f}",
         "ce_log_slope": f"{stats_all['ce_115']['exp_dlnTc_dca']:.2f}",
         "ce_ols_R2": f"{stats_all['ce_115']['ols_R2']:.4f}",
         "ce_ols_slope_K": f"{stats_all['ce_115']['ols_slope_K']:.2f}",
@@ -1007,13 +1268,16 @@ def run_all_checks(root: Path, write_certs=False, skip_manifest=False):
         "dix_dpV_ratio": f"{thm4['dpV_ratio_over_direct']:.2f}",
         "dix_dpV_sum_mK_kbar": f"{thm4['dpV_sum_mK_kbar']:.1f}",
         "dix_ols_slope_K": f"{thm4['ols_slope_printed_table_K']:.2f}",
+        "est3_bench_env_slope": f"{est3['ML_bench_grid_envelope_max_secant']:.4f}",
+        "est3_ff_env_deficit_ce": f"{est3['harrison_estimates_ce_1p623']['ff_nu7']['global_grid_env_common_deficit']:.1f}",
+        "est3_ff_loc24_deficit_ce": f"{est3['harrison_estimates_ce_1p623']['ff_nu7']['local_n24_common_deficit']:.1f}",
         "hm_2d_Tc_Tsf": f"{hm[0]['Tc_over_Tsf']:.4f}",
-        "hm_3d_Tc_Tsf": f"{hm[-1]['Tc_over_Tsf']:.4f}",
+        "hm_3d_16_Tc_Tsf": f"{hm[-1]['Tc_over_Tsf']:.4f}",
+        "hm_a100_32_M256": f"{rev1_conv_summary['hm_a100_32_M256']:.5f}",
         "manifest_files_ok": "skipped" if n_manifest is None else str(n_manifest),
         "ml_2d_Tc_Tsf": f"{tc_2d:.4f}",
         "ml_3d_Tc_Tsf": f"{tc_3d:.4f}",
         "ml_2d_over_3d": f"{tc_2d / tc_3d:.3f}",
-        "ml_ff_deficit_ce": thm3["harrison_bounds_ce_1p623"]["ff_nu7"]["deficit_factor_vs_Ce_exp"][0],
         "pagliuso_ca6_K": f"{stats_all['extrapolation_breakdown']['Ce_line_at_ca_6_K']:.1f}",
         "problem": "PC-002044",
         "pu_log_slope": f"{stats_all['pu_115']['exp_dlnTc_dca']:.2f}",
@@ -1025,16 +1289,18 @@ def run_all_checks(root: Path, write_certs=False, skip_manifest=False):
         "pyc_count": str(sum(1 for _ in root.rglob("*.pyc"))),
         "ratio_abs_slope_Pu_Ce": f"{stats_all['pu_over_ce_abs_slope_ratio_OLS']:.2f}",
         "ratio_log_slope_Pu_Ce": f"{stats_all['pu_over_ce_log_slope_ratio']:.2f}",
+        "sweep_found": f"{sum(1 for r in sweeps if r['found'])}/{len(sweeps)}",
         "thm1_quad_err_80dps": thm1["max_quad_rel_err_80dps"],
         "thm2_dyn_range_5pct": thm2["linear_windows"]["eps_0.05"]["Tc_dynamic_range_ratio"][:8],
         "thm2_lam_star": thm2["inflection_lam_star"],
-        "vpf_ratio_sq": thm3["Vpf_PuCoGa5_over_CeCoIn5_sq"][:6],
+        "vpf_ratio_sq": est3["Vpf_PuCoGa5_over_CeCoIn5_sq"][:6],
+        "weak_a080_32_M256": f"{rev1_conv_summary['weak_a080_32_M256']:.5f}",
     }
     return summary, certs
 
 
 def run_tamper_suite(root: Path):
-    """22 real tamper & math-invariant mutation tests (every mutation must be rejected)."""
+    """27 real tamper & math-invariant mutation tests (every mutation must be rejected)."""
     tests = []
 
     def mutate_case(name, mutator):
@@ -1096,6 +1362,11 @@ def run_tamper_suite(root: Path):
     skip_man_case("T20_cerhin5_break_nonmonotonicity", lambda r: edit_json(r / "data/experimental_datasets.json", lambda d: [x.update({"c_A": 7.500}) for x in d["dataset_B_printed_primary"]["cerhin5_pressure_kumar2004_table1"]["rows"] if x["P_GPa"] == 5.18]))
     skip_man_case("T21_pucoin5_corrupt_volume", lambda r: edit_json(r / "data/experimental_datasets.json", lambda d: [x.update({"V_au3_printed_zhu2011": 900.0}) for x in d["dataset_B_printed_primary"]["actinide_breakdown_systems"]["rows"] if x["name"] == "PuCoIn5"]))
     skip_man_case("T22_certs_tamper_value", lambda r: edit_json(r / "data/analytic_certificates.json", lambda d: d["theorem2_linear_window"].update({"inflection_lam_star": "1/3"})))
+    skip_man_case("T23_sweep_failed_transition", lambda r: edit_json(r / "data/eliashberg_benchmarks.json", lambda d: d["anisotropy_coupling_sweeps"][0].update({"found": False})))
+    skip_man_case("T24_conv_rev1_nonconverged_sigma", lambda r: edit_json(r / "data/eliashberg_benchmarks.json", lambda d: d["rev1_convergence_and_paths"]["weak_k025_g25_a080_nx_M"][0].update({"sigma_diff": 0.01})))
+    skip_man_case("T25_superexchange_invert_monotone", lambda r: edit_json(r / "data/eliashberg_benchmarks.json", lambda d: [x.update({"Tc_over_Tsf": 0.01}) for x in d["rev1_convergence_and_paths"]["bench_superexchange_n24_M64"] if x["alpha_t"] == 0.0]))
+    skip_man_case("T26_eiv_quad_tamper_cert", lambda r: edit_json(r / "data/analytic_certificates.json", lambda d: d["statistical_reanalysis"]["ce_115_excl_CoIr"]["eiv_model_comparison"].update({"delta_chi2": 99.0})))
+    skip_man_case("T27_thm2_conditional_band_tamper", lambda r: edit_json(r / "data/analytic_certificates.json", lambda d: d["theorem2_linear_window"]["admissible_fixed_Tsf_5pct_K"]["ce_115_digitized_0p391_to_2p297_K"].update({"Tsf_lo_K": "1.0"})))
 
     n_rej = sum(1 for _, ok, _ in tests if ok)
     for nm, ok, rsn in tests:
